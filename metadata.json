@@ -1,0 +1,6 @@
+{
+  "name": "AM Homecare",
+  "description": "Home appliance repair and installation platform with Customer, Technician, and Admin systems in English, Hindi, and Kannada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

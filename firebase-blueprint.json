@@ -1,0 +1,268 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user workspace and language preferences for AM Homecare.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["EN", "HI", "KN"],
+          "description": "UI language preference (English, Hindi, Kannada)."
+        },
+        "activeWorkspace": {
+          "type": "string",
+          "enum": ["CUSTOMER", "TECHNICIAN", "ADMIN"],
+          "description": "Last active portal selection."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredLanguage",
+        "activeWorkspace",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Technician": {
+      "title": "Technician",
+      "description": "Registered home appliance technician managed by Admin or self-registered.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase UID of the technician account."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the technician."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number."
+        },
+        "specialty": {
+          "type": "string",
+          "enum": [
+            "AC_REPAIR",
+            "AC_INSTALLATION",
+            "FRIDGE_REPAIR",
+            "WASHING_MACHINE_REPAIR",
+            "ALL"
+          ],
+          "description": "Primary appliance service specialty."
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["AVAILABLE", "BUSY", "OFFLINE"],
+          "description": "Live technician dispatch availability."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Average customer rating from 0.0 to 5.0."
+        },
+        "completedJobs": {
+          "type": "integer",
+          "description": "Total completed service jobs."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether technician is active for dispatch."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "phone",
+        "specialty",
+        "availability",
+        "rating",
+        "completedJobs",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Home appliance service booking shared across Customer, Technician, and Admin systems.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "description": "Authenticated customer Firebase UID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer contact number."
+        },
+        "address": {
+          "type": "string",
+          "description": "Service visit street address."
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "AC_REPAIR",
+            "AC_INSTALLATION",
+            "FRIDGE_REPAIR",
+            "WASHING_MACHINE_REPAIR"
+          ],
+          "description": "Requested appliance service."
+        },
+        "issueNotes": {
+          "type": "string",
+          "description": "Problem description or installation notes."
+        },
+        "scheduledDate": {
+          "type": "string",
+          "description": "Scheduled service date label."
+        },
+        "scheduledSlot": {
+          "type": "string",
+          "description": "Scheduled visit time window."
+        },
+        "estimatedPriceInr": {
+          "type": "integer",
+          "description": "Estimated service charge in INR."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["UPI", "CARD", "NET_BANKING", "CASH_ON_SERVICE"],
+          "description": "Selected payment method."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["PENDING", "PAID"],
+          "description": "Payment settlement state."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "REQUESTED",
+            "ASSIGNED",
+            "EN_ROUTE",
+            "IN_PROGRESS",
+            "COMPLETED",
+            "CANCELLED"
+          ],
+          "description": "Live booking workflow stage."
+        },
+        "technicianId": {
+          "type": "string",
+          "description": "Optional assigned technician document ID."
+        },
+        "technicianUid": {
+          "type": "string",
+          "description": "Optional assigned technician Firebase UID."
+        },
+        "technicianName": {
+          "type": "string",
+          "description": "Optional denormalized technician name."
+        },
+        "technicianNotes": {
+          "type": "string",
+          "description": "Optional diagnostic or completion notes from technician."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "address",
+        "serviceType",
+        "issueNotes",
+        "scheduledDate",
+        "scheduledSlot",
+        "estimatedPriceInr",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit administrator membership record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Administrator email."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace and language preferences."
+    },
+    "/technicians/{techId}": {
+      "schema": { "$ref": "#/entities/Technician" },
+      "description": "Technician roster and live availability."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Service bookings across Customer, Technician, and Admin systems."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin identities."
+    }
+  }
+}

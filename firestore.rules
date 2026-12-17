@@ -1,0 +1,233 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'aayan54570@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidServiceType(value) {
+      return value in ['AC_REPAIR', 'AC_INSTALLATION', 'FRIDGE_REPAIR', 'WASHING_MACHINE_REPAIR'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.preferredLanguage in ['EN', 'HI', 'KN'] &&
+        data.activeWorkspace in ['CUSTOMER', 'TECHNICIAN', 'ADMIN'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTechnician(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 20 &&
+        data.specialty in ['AC_REPAIR', 'AC_INSTALLATION', 'FRIDGE_REPAIR', 'WASHING_MACHINE_REPAIR', 'ALL'] &&
+        data.availability in ['AVAILABLE', 'BUSY', 'OFFLINE'] &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.completedJobs is int && data.completedJobs >= 0 && data.completedJobs <= 100000 &&
+        data.active is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBooking(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 20 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 240 &&
+        isValidServiceType(data.serviceType) &&
+        data.issueNotes is string && data.issueNotes.size() <= 500 &&
+        data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 40 &&
+        data.scheduledSlot is string && data.scheduledSlot.size() >= 3 && data.scheduledSlot.size() <= 40 &&
+        data.estimatedPriceInr is int && data.estimatedPriceInr >= 0 && data.estimatedPriceInr <= 100000 &&
+        data.paymentMethod in ['UPI', 'CARD', 'NET_BANKING', 'CASH_ON_SERVICE'] &&
+        data.paymentStatus in ['PENDING', 'PAID'] &&
+        data.status in ['REQUESTED', 'ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+        (!('technicianId' in data) || (data.technicianId is string && data.technicianId.size() <= 128)) &&
+        (!('technicianUid' in data) || (data.technicianUid is string && data.technicianUid.size() <= 128)) &&
+        (!('technicianName' in data) || (data.technicianName is string && data.technicianName.size() <= 80)) &&
+        (!('technicianNotes' in data) || (data.technicianNotes is string && data.technicianNotes.size() <= 500)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isBootstrappedAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'activeWorkspace', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredLanguage', 'activeWorkspace', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredLanguage', 'activeWorkspace', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    match /technicians/{techId} {
+      allow get: if isSignedIn() && isValidId(techId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || existing().ownerUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+        isValidId(techId) &&
+        incoming().keys().hasAll(['ownerUid', 'name', 'phone', 'specialty', 'availability', 'rating', 'completedJobs', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'name', 'phone', 'specialty', 'availability', 'rating', 'completedJobs', 'active', 'createdAt', 'updatedAt']) &&
+        isValidTechnician(incoming()) &&
+        (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid && incoming().completedJobs == 0 && incoming().active == true)
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(techId) &&
+        isValidTechnician(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'name', 'phone', 'specialty', 'availability', 'rating', 'completedJobs', 'active', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerUid == request.auth.uid &&
+            incoming().ownerUid == existing().ownerUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'specialty', 'availability', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(techId) && isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() &&
+        isValidId(bookingId) &&
+        (
+          existing().customerId == request.auth.uid ||
+          ('technicianUid' in existing() && existing().technicianUid == request.auth.uid) ||
+          isAdmin()
+        );
+
+      allow list: if isSignedIn() &&
+        (
+          isBootstrappedAdmin() ||
+          existing().customerId == request.auth.uid ||
+          ('technicianUid' in existing() && existing().technicianUid == request.auth.uid)
+        );
+
+      allow create: if isSignedIn() &&
+        isValidId(bookingId) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'REQUESTED' &&
+        !('technicianId' in incoming()) &&
+        !('technicianUid' in incoming()) &&
+        !('technicianName' in incoming()) &&
+        !('technicianNotes' in incoming()) &&
+        incoming().keys().hasAll([
+          'customerId', 'customerName', 'customerPhone', 'address', 'serviceType',
+          'issueNotes', 'scheduledDate', 'scheduledSlot', 'estimatedPriceInr',
+          'paymentMethod', 'paymentStatus', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'customerId', 'customerName', 'customerPhone', 'address', 'serviceType',
+          'issueNotes', 'scheduledDate', 'scheduledSlot', 'estimatedPriceInr',
+          'paymentMethod', 'paymentStatus', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidBooking(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(bookingId) &&
+        isValidBooking(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'paymentStatus', 'paymentMethod', 'technicianId', 'technicianUid',
+              'technicianName', 'technicianNotes', 'estimatedPriceInr', 'scheduledDate',
+              'scheduledSlot', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().customerId == request.auth.uid &&
+            !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'updatedAt'])
+          ) ||
+          (
+            existing().customerId == request.auth.uid &&
+            existing().status in ['REQUESTED', 'ASSIGNED'] &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            'technicianUid' in existing() &&
+            existing().technicianUid == request.auth.uid &&
+            !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+            incoming().status in ['ASSIGNED', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'technicianNotes', 'paymentStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(bookingId) && isAdmin();
+    }
+  }
+}
